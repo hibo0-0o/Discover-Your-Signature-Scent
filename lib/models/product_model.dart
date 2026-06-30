@@ -21,8 +21,8 @@ class Product {
     this.timeLeft,
   });
 
+  // 1️⃣ دالة لاستقبال البيانات القادمة من موقع (API) مثل السابق
   factory Product.fromJson(Map<String, dynamic> json) {
-    // حساب السعر القديم بناءً على نسبة الخصم القادمة من الموقع
     double currentPrice = (json['price'] as num?)?.toDouble() ?? 0.0;
     double discountPercentage =
         (json['discountPercentage'] as num?)?.toDouble() ?? 0.0;
@@ -30,16 +30,46 @@ class Product {
 
     return Product(
       id: json['id']?.toString() ?? '',
-      name: json['title'] ?? '', // الموقع يرسل الاسم بـ 'title' وليس 'name'
+      name: json['title'] ?? '',
       category: json['category'] ?? '',
       description: json['description'] ?? '',
       price: currentPrice,
       oldPrice: discountPercentage > 0 ? calculatedOldPrice : null,
-      imageUrl: json['thumbnail'] ??
-          '', // الموقع يرسل الرابط بـ 'thumbnail' وليس 'imageUrl'
+      imageUrl: json['thumbnail'] ?? '',
       discountPercent: discountPercentage.round(),
       timeLeft: json['timeLeft'],
     );
+  }
+
+  // 2️⃣ الدالة المطلوبة للنشاط: لاستقبال البيانات من قاعدة بيانات الفايربيز (Firestore)
+  factory Product.fromFirestore(
+      Map<String, dynamic> firestoreData, String documentId) {
+    return Product(
+      id: documentId, // يأخذ المعرّف التلقائي الخاص بالـ Document من الفايربيز
+      name: firestoreData['name'] ?? '',
+      category: firestoreData['category'] ?? '',
+      description: firestoreData['description'] ?? '',
+      price: (firestoreData['price'] as num?)?.toDouble() ?? 0.0,
+      oldPrice: (firestoreData['oldPrice'] as num?)?.toDouble(),
+      imageUrl: firestoreData['imageUrl'] ?? '',
+      // التحسين هنا: تحويل آمن لتجنب مشكلة الـ Casting بين int و double
+      discountPercent: (firestoreData['discountPercent'] as num?)?.toInt(),
+      timeLeft: firestoreData['timeLeft'],
+    );
+  }
+
+  // 3️⃣ الإضافة الجديدة: تحويل بيانات المنتج إلى Map لرفعها إلى الفايربيس (تخدم التمرين الثالث للمفضلة)
+  Map<String, dynamic> toFirestore() {
+    return {
+      'name': name,
+      'category': category,
+      'description': description,
+      'price': price,
+      'oldPrice': oldPrice,
+      'imageUrl': imageUrl,
+      'discountPercent': discountPercent,
+      'timeLeft': timeLeft,
+    };
   }
 
   double get discountPercentage {

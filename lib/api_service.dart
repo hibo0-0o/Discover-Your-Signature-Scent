@@ -1,44 +1,76 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'models/product_model.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart'; // ضروري لمعرفة بيئة التشغيل (Web أو Mobile)
+import '../models/product_model.dart'; // تأكدي من صحة مسار المودل لديكِ
 
 class ApiService {
-  final String baseUrl = "https://dummyjson.com/products/category/fragrances";
+  // تحسين: منع الوصول تماماً لـ FirebaseFirestore على الويب لتفادي كراش الإقلاع
+  FirebaseFirestore? get _firestore =>
+      kIsWeb ? null : FirebaseFirestore.instance;
 
-  Future<List<Product>> fetchProducts() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    try {
-      // تعديل حاسم: وضعنا مهلة ثانيتين فقط للاتصال بالإنترنت لمنع تعليق الشاشة في الويب
-      final response = await http.get(Uri.parse(baseUrl)).timeout(
-            const Duration(seconds: 2),
-          );
-
-      if (response.statusCode == 200 && response.body.isNotEmpty) {
-        // حفظ البيانات فور نجاح الاتصال
-        await prefs.setString('cached_products', response.body);
-
-        final Map<String, dynamic> data = json.decode(response.body);
-        final List<dynamic> jsonList = data['products'] ?? [];
-
-        return jsonList.map((item) => Product.fromJson(item)).toList();
-      } else {
-        throw Exception('فشل في تحميل المنتجات');
-      }
-    } catch (e) {
-      // وضع الـ Offline: إذا انقطع الإنترنت أو انتهت مهلت ثانيتين، نجلب الكاش فوراً
-      print("تم تفعيل وضع الـ Offline وقراءة البيانات المحلية...");
-
-      final String? cachedData = prefs.getString('cached_products');
-      if (cachedData != null && cachedData.isNotEmpty) {
-        final Map<String, dynamic> data = json.decode(cachedData);
-        final List<dynamic> jsonList = data['products'] ?? [];
-        return jsonList.map((item) => Product.fromJson(item)).toList();
-      }
-
-      // إذا لم تكن هناك بيانات مخزنة والنت مقطوع، نرجع قائمة فارغة آمنة تمنع تعليق الواجهة
-      return [];
+  Stream<List<Product>> getProductsStream() {
+    // 🌐 إذا كنا على المتصفح (Web)، نعيد بيانات تجريبية فوراً لتشغيل الواجهات بسلاسة
+    if (kIsWeb) {
+      return Stream.value([
+        Product(
+          id: 'perfume_01',
+          name: 'عطر سكِنتيك الملكي',
+          category: 'perfumes',
+          description: 'نفحات فرنسية ساحرة تدوم طويلاً مع لمسة من الفخامة.',
+          price: 45.0,
+          imageUrl:
+              'https://images.unsplash.com/photo-1541643600914-78b084683601?w=500',
+          oldPrice: 55.0,
+          discountPercent: 18,
+          timeLeft: '02:30:00',
+        ),
+        Product(
+          id: 'incense_02',
+          name: 'بخور عود فاخر',
+          category: 'incenses',
+          description: 'بخور عود ملكي أصيل للمناسبات والمجالس الفخمة.',
+          price: 60.0,
+          imageUrl:
+              'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?w=500',
+          oldPrice: 80.0,
+          discountPercent: 25,
+        ),
+        Product(
+          id: 'perfume_03',
+          name: 'مسك الختام شير',
+          category: 'perfumes',
+          description: 'رائحة النظافة والانتعاش اليومي بلمسات المسك الأبيض.',
+          price: 30.0,
+          imageUrl:
+              'https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=500',
+        ),
+      ]);
     }
+
+    // 📱 إذا كان على الجوال أو المحاكي، يسحب من الفايربيس بشكل حي وديناميكي
+    if (_firestore == null) {
+      return Stream.value([]); // حماية إضافية في حال حدوث خلل ما
+    }
+
+    return _firestore!.collection('products').snapshots().map((snapshot) {
+      if (snapshot.docs.isEmpty) {
+        return [
+          Product(
+            id: 'demo_01',
+            name: 'عطر تجريبي (قاعدة البيانات فارغة)',
+            category: 'perfumes',
+            description:
+                'هذا المنتج تجريبي، يرجى إضافة منتجاتكِ في الـ Firestore لمشاهدتها هنا!',
+            price: 0.0,
+            imageUrl: 'https://via.placeholder.com/150',
+          )
+        ];
+      }
+
+      return snapshot.docs.map((doc) {
+        // تم تمرير doc.data() و doc.id بشكل متوافق تماماً مع دالة fromFirestore في المودل
+        return Product.fromFirestore(
+            doc.data() as Map<String, dynamic>, doc.id);
+      }).toList();
+    });
   }
 }

@@ -4,45 +4,82 @@ import '../providers/favorite_provider.dart';
 import '../providers/cart_provider.dart';
 import '../models/product_model.dart';
 import 'product_detail_screen.dart';
+import '../widgets/bottom_nav_bar.dart';
 import 'home_screen.dart';
+import 'category_screen.dart';
+import 'cart_screen.dart';
+
+const Color kBg = Color(0xFF0F2854);
+const Color kAccent = Color(0xFFBDE8F5);
+const Color kText = Colors.white;
+const Color kCard = Color(0xFF1C4D8D);
 
 class FavoriteScreen extends StatelessWidget {
   const FavoriteScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final fav = Provider.of<FavoriteProvider>(context);
-    final cart = Provider.of<CartProvider>(context);
+    // التعديل: جلب بيانات المفضلة للوصول للعدد
+    final favProvider = Provider.of<FavoriteProvider>(context);
 
     return Scaffold(
       backgroundColor: kBg,
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 44),
-            Row(children: [
-              const Icon(Icons.favorite, color: kAccent, size: 26),
-              const SizedBox(width: 10),
-              const Text('Wishlist',
-                  style: TextStyle(
-                      fontSize: 26, fontWeight: FontWeight.bold, color: kText)),
-            ]),
-            const SizedBox(height: 4),
-            Text(
-              fav.favorites.isEmpty
-                  ? 'Start saving your favourite scents'
-                  : '${fav.favoriteCount} saved scent${fav.favoriteCount == 1 ? '' : 's'}',
-              style: const TextStyle(color: kAccent, fontSize: 13),
+
+      // التعديل: تمرير favoriteItemCount إلى البار
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: 2,
+        cartItemCount: Provider.of<CartProvider>(context).totalItems,
+        favoriteItemCount:
+            favProvider.favorites.length, // هذا السطر سيظهر العدد فوق القلب
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+                context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+          if (index == 1)
+            Navigator.pushReplacement(context,
+                MaterialPageRoute(builder: (_) => const CategoryScreen()));
+          // index 2 نحن هنا بالفعل
+          if (index == 3)
+            Navigator.pushReplacement(
+                context, MaterialPageRoute(builder: (_) => const CartScreen()));
+        },
+      ),
+
+      body: Consumer<FavoriteProvider>(
+        builder: (context, fav, child) {
+          final cart = Provider.of<CartProvider>(context, listen: false);
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 44),
+                Row(children: [
+                  const Icon(Icons.favorite, color: kAccent, size: 26),
+                  const SizedBox(width: 10),
+                  const Text('Wishlist',
+                      style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: kText)),
+                ]),
+                const SizedBox(height: 4),
+                Text(
+                  fav.favorites.isEmpty
+                      ? 'Start saving your favourite scents'
+                      : '${fav.favorites.length} saved scent${fav.favorites.length == 1 ? '' : 's'}',
+                  style: const TextStyle(color: kAccent, fontSize: 13),
+                ),
+                const SizedBox(height: 20),
+                if (fav.favorites.isEmpty)
+                  _emptyState()
+                else
+                  ...fav.favorites.map((p) => _favCard(p, fav, cart, context)),
+              ],
             ),
-            const SizedBox(height: 20),
-            if (fav.favorites.isEmpty)
-              _emptyState()
-            else
-              ...fav.favorites.map((p) => _favCard(p, fav, cart, context)),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -54,10 +91,7 @@ class FavoriteScreen extends StatelessWidget {
         child: Column(children: [
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: kCard,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: kCard, shape: BoxShape.circle),
             child: const Icon(Icons.favorite_border, size: 56, color: kAccent),
           ),
           const SizedBox(height: 20),
@@ -101,11 +135,10 @@ class FavoriteScreen extends StatelessWidget {
               height: 80,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) => Container(
-                width: 80,
-                height: 80,
-                color: kBg,
-                child: const Icon(Icons.broken_image, size: 40, color: kAccent),
-              ),
+                  width: 80,
+                  height: 80,
+                  color: kBg,
+                  child: const Icon(Icons.broken_image)),
             ),
           ),
           const SizedBox(width: 12),
@@ -130,13 +163,12 @@ class FavoriteScreen extends StatelessWidget {
               ])),
           Column(children: [
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              icon: const Icon(Icons.delete_outline,
+                  color: Color.fromARGB(255, 82, 110, 171)),
               onPressed: () {
-                fav.removeFromFavorites(p.id.toString());
+                fav.toggleFavorite(p);
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                     content: Text('Removed from wishlist'),
-                    backgroundColor: kCard,
-                    behavior: SnackBarBehavior.floating,
                     duration: Duration(milliseconds: 700)));
               },
             ),
@@ -145,9 +177,7 @@ class FavoriteScreen extends StatelessWidget {
               onPressed: () {
                 cart.addToCart(p);
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('🛍️ Added to cart'),
-                    backgroundColor: kCard,
-                    behavior: SnackBarBehavior.floating,
+                    content: Text('🛍 Added to cart'),
                     duration: Duration(milliseconds: 700)));
               },
             ),

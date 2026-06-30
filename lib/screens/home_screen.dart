@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'; // لقراءة kIsWeb
 import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // ضروري لعملية تسجيل الخروج على الموبايل
 import '../providers/cart_provider.dart';
 import '../providers/favorite_provider.dart';
 import '../models/product_model.dart';
+import 'cart_screen.dart';
+import 'category_screen.dart';
+import 'favorite_screen.dart';
 import 'product_detail_screen.dart';
 import '../api_service.dart';
+import '../widgets/bottom_nav_bar.dart';
 
 // Shared palette constants
 const Color kBg = Color(0xFF0F2854);
 const Color kCard = Color(0xFF1C4D8D);
 const Color kAccent = Color(0xFF4988C4);
 const Color kText = Color(0xFFBDE8F5);
+
+// 🌐 القيمة الابتدائية الافتراضية يجب أن تكون false حتى يقوم ملف الـ Login بتغييرها بعد النجاح
+final ValueNotifier<bool> webLoggedInNotifier = ValueNotifier<bool>(false);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,156 +28,175 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late List<Product> _featured;
-  late List<Product> _bestSellers;
   final ApiService _apiService = ApiService();
 
-  @override
-  void initState() {
-    super.initState();
-    _featured = [
-      Product(
-          id: 'I1',
-          name: 'Arabian Oud Bakhoor',
-          category: 'Incenses',
-          description:
-              'Rich deep Arabian oud bakhoor, warm woody oriental fragrance.',
-          price: 12.99,
-          oldPrice: 18.99,
-          imageUrl: 'assets/incenses/IMG-20260505-WA0022.jpg',
-          discountPercent: 32),
-      Product(
-          id: 'I3',
-          name: 'Musk Incense Sticks',
-          category: 'Incenses',
-          description:
-              'Premium musk sticks, perfect for meditation and relaxation.',
-          price: 7.99,
-          oldPrice: 12.99,
-          imageUrl: 'assets/incenses/IMG-20260505-WA0024.jpg',
-          discountPercent: 38),
-      Product(
-          id: 'P1',
-          name: 'Royal Oud Eau de Parfum',
-          category: 'Perfumes',
-          description: 'Bold long-lasting oud with deep woody and amber notes.',
-          price: 89.99,
-          oldPrice: 129.99,
-          imageUrl: 'assets/perfurmes/IMG-20260505-WA0028.jpg',
-          discountPercent: 31),
-      Product(
-          id: 'P4',
-          name: 'Amber Intense EDP',
-          category: 'Perfumes',
-          description:
-              'Powerfully intense amber with vanilla and exotic woods.',
-          price: 99.99,
-          oldPrice: 149.99,
-          imageUrl: 'assets/perfurmes/IMG-20260505-WA0031.jpg',
-          discountPercent: 33),
-    ];
-    _bestSellers = [
-      Product(
-          id: 'I2',
-          name: 'Rose Bakhoor',
-          category: 'Incenses',
-          description: 'Delicate rose bakhoor blended with precious oud oil.',
-          price: 9.99,
-          oldPrice: 14.99,
-          imageUrl: 'assets/incenses/IMG-20260505-WA0023.jpg',
-          discountPercent: 33),
-      Product(
-          id: 'P6',
-          name: 'Santal Luxe EDP',
-          category: 'Perfumes',
-          description: 'Luxurious sandalwood EDP, smooth and sophisticated.',
-          price: 119.99,
-          oldPrice: 169.99,
-          imageUrl: 'assets/perfurmes/IMG-20260505-WA0033.jpg',
-          discountPercent: 29),
-      Product(
-          id: 'I5',
-          name: 'Jasmine Bakhoor',
-          category: 'Incenses',
-          description:
-              'Floral uplifting jasmine bakhoor for a refreshing ambiance.',
-          price: 8.99,
-          imageUrl: 'assets/incenses/IMG-20260505-WA0026.jpg'),
-      Product(
-          id: 'P8',
-          name: 'Desert Rose EDP',
-          category: 'Perfumes',
-          description:
-              'A romantic desert rose fragrance with floral and musk heart.',
-          price: 129.99,
-          oldPrice: 189.99,
-          imageUrl: 'assets/perfurmes/IMG-20260505-WA0035.jpg',
-          discountPercent: 31),
-    ];
-  }
+  // 🌐 قائمة منتجات احتياطية مخصصة للويب لمنع الانهيار والمحافظة على جمال الواجهة أثناء العرض
+  final List<Product> _webMockProducts = [
+    Product(
+      id: 'web_incense_1',
+      name: 'Bakhoor Al-Sultan',
+      category: 'Premium Incenses',
+      description:
+          'Luxury royal oriental agarwood incense for special occasions.',
+      price: 45.00,
+      oldPrice: 60.00,
+      imageUrl:
+          'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?q=80&w=300&auto=format&fit=crop',
+      discountPercent: 25,
+    ),
+    Product(
+      id: 'web_perfume_1',
+      name: 'Oud Oud Signature',
+      category: 'Luxury Perfumes',
+      description:
+          'Intense and long-lasting premium fragrance with rich oud notes.',
+      price: 89.99,
+      imageUrl:
+          'https://images.unsplash.com/photo-1541643600914-78b084683601?q=80&w=300&auto=format&fit=crop',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final cart = Provider.of<CartProvider>(context);
     final fav = Provider.of<FavoriteProvider>(context);
 
+    // 🌐 إذا كنا على بيئة الويب، نعرض المنتجات المحلية فوراً ونتخطى الـ StreamBuilder لتفادي المشاكل
+    if (kIsWeb) {
+      return Scaffold(
+        backgroundColor: kBg,
+        bottomNavigationBar: BottomNavBar(
+          currentIndex: 0, // هذا هو رقم صفحة الـ Home
+          cartItemCount: Provider.of<CartProvider>(context).totalItems,
+          onTap: (index) {
+            if (index == 1)
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const CategoryScreen()));
+            if (index == 2)
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const FavoriteScreen()));
+            if (index == 3)
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const CartScreen()));
+          },
+        ),
+        body: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeader(context),
+              const SizedBox(height: 24),
+              _sectionHeader(context, '🪔 Premium Incenses',
+                  'Authentic oriental bakhoor', _webMockProducts),
+              const SizedBox(height: 12),
+              _productRow(
+                  _webMockProducts
+                      .where((p) => p.category.contains('Incenses'))
+                      .toList(),
+                  fav,
+                  cart),
+              const SizedBox(height: 28),
+              _sectionHeader(context, '🌸 Luxury Perfumes',
+                  "Our top signature fragrances", _webMockProducts),
+              const SizedBox(height: 12),
+              _productRow(
+                  _webMockProducts
+                      .where((p) => p.category.contains('Perfumes'))
+                      .toList(),
+                  fav,
+                  cart),
+              const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // 📱 كود الموبايل والمحاكي: يعمل على جلب البيانات الحية من الفايربيس بنسبة 100%
     return Scaffold(
       backgroundColor: kBg,
-      body: FutureBuilder<List<Product>>(
-          future: _apiService.fetchProducts(),
-          builder: (context, snapshot) {
-            // 1. أثناء تحميل البيانات من الإنترنت
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: CircularProgressIndicator(color: kAccent),
-              );
-            }
-
-            // 2. في حال حدوث خطأ في الاتصال
-            if (snapshot.hasError) {
-              return Center(
-                child: Text(
-                  'حدث خطأ: ${snapshot.error}',
-                  style: const TextStyle(color: kText),
-                ),
-              );
-            }
-
-            // 3. عندما تصل البيانات بنجاح
-            if (snapshot.hasData) {
-              final apiProducts = snapshot.data!;
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 24),
-                    _sectionHeader(context, 'Featured',
-                        'Handpicked scents for you', apiProducts),
-                    const SizedBox(height: 12),
-                    _productRow(apiProducts, fav, cart),
-                    const SizedBox(height: 28),
-                    _sectionHeader(context, 'Best Sellers',
-                        "Our customers' top picks", apiProducts),
-                    const SizedBox(height: 12),
-                    _productRow(apiProducts, fav, cart),
-                    const SizedBox(height: 32),
-                  ],
-                ),
-              );
-            }
-
+      body: StreamBuilder<List<Product>>(
+        stream: _apiService.getProductsStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
+                child: CircularProgressIndicator(color: kAccent));
+          }
+
+          if (snapshot.hasError) {
+            return Center(
               child: Text(
-                'لا توجد بيانات حالياً',
-                style: TextStyle(color: kText),
+                'حدث خطأ في قاعدة البيانات: ${snapshot.error}',
+                style: const TextStyle(color: kText),
               ),
             );
-          }),
+          }
+
+          if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+            final firebaseProducts = snapshot.data!;
+
+            final incensesProducts = firebaseProducts
+                .where((p) =>
+                    p.category.toLowerCase().contains('incense') ||
+                    p.category.contains('بخور'))
+                .toList();
+
+            final perfumesProducts = firebaseProducts
+                .where((p) =>
+                    p.category.toLowerCase().contains('perfume') ||
+                    p.category.contains('عطور'))
+                .toList();
+
+            final featuredList = incensesProducts.isNotEmpty
+                ? incensesProducts
+                : firebaseProducts;
+            final bestSellersList = perfumesProducts.isNotEmpty
+                ? perfumesProducts
+                : firebaseProducts.reversed.toList();
+
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 24),
+                  _sectionHeader(context, '🪔 Premium Incenses',
+                      'Authentic oriental bakhoor', featuredList),
+                  const SizedBox(height: 12),
+                  _productRow(featuredList, fav, cart),
+                  const SizedBox(height: 28),
+                  _sectionHeader(context, '🌸 Luxury Perfumes',
+                      "Our top signature fragrances", bestSellersList),
+                  const SizedBox(height: 12),
+                  _productRow(bestSellersList, fav, cart),
+                  const SizedBox(height: 32),
+                ],
+              ),
+            );
+          }
+
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                _buildHeader(context),
+                const SizedBox(height: 100),
+                const Center(
+                  child: Text(
+                    'لا توجد منتجات في الفايربيز حالياً.\nقم بإضافة منتجات داخل كولكشن "products"',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: kText, fontSize: 14, height: 1.5),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildHeader() {
+  // 🚪 الهيدر مع زر تسجيل الخروج
+  Widget _buildHeader(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 56, 20, 28),
@@ -202,16 +230,40 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2)),
               ]),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: kAccent.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: kAccent, width: 1),
-                ),
-                child: const Text('Free Shipping',
-                    style: TextStyle(color: kText, fontSize: 11)),
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: kAccent.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: kAccent, width: 1),
+                    ),
+                    child: const Text('Free Shipping',
+                        style: TextStyle(color: kText, fontSize: 11)),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.logout_rounded,
+                        color: Colors.redAccent, size: 22),
+                    tooltip: 'تسجيل الخروج',
+                    onPressed: () async {
+                      if (kIsWeb) {
+                        webLoggedInNotifier.value = false;
+                      } else {
+                        await FirebaseAuth.instance.signOut();
+                      }
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('تم تسجيل الخروج بنجاح'),
+                              backgroundColor: kCard),
+                        );
+                      }
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -258,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
                 style: const TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: kText,
                     letterSpacing: 0.4)),
@@ -280,12 +332,16 @@ class _HomeScreenState extends State<HomeScreen> {
       List<Product> products, FavoriteProvider fav, CartProvider cart) {
     return SizedBox(
       height: 310,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 16),
-        itemCount: products.length,
-        itemBuilder: (_, i) => _card(products[i], fav, cart),
-      ),
+      child: products.isEmpty
+          ? const Center(
+              child: Text('No items available',
+                  style: TextStyle(color: kAccent, fontSize: 12)))
+          : ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(left: 16),
+              itemCount: products.length,
+              itemBuilder: (_, i) => _card(products[i], fav, cart),
+            ),
     );
   }
 
@@ -321,9 +377,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   fit: BoxFit.cover,
                   loadingBuilder: (context, child, loadingProgress) {
                     if (loadingProgress == null) return child;
-                    return const Center(
-                      child: CircularProgressIndicator(color: kAccent),
-                    );
+                    return const SizedBox(
+                        height: 150,
+                        child: Center(
+                            child: CircularProgressIndicator(color: kAccent)));
                   },
                   errorBuilder: (context, error, stackTrace) {
                     return Container(
@@ -335,7 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
-              if (p.discountPercent != null)
+              if (p.discountPercent != null && p.discountPercent! > 0)
                 Positioned(
                     top: 10,
                     left: 10,
@@ -355,9 +412,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   top: 8,
                   right: 8,
                   child: GestureDetector(
-                    onTap: () {
-                      fav.toggleFavorite(p);
-                      _favSnack(context, fav.isFavorite(p));
+                    onTap: () async {
+                      await fav.toggleFavorite(p);
+                      if (context.mounted) {
+                        _favSnack(context, fav.isFavorite(p));
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.all(6),
@@ -437,15 +496,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _showSheet(BuildContext context, String title, List<Product> products) {
-    final cart = Provider.of<CartProvider>(context, listen: false);
-    final fav = Provider.of<FavoriteProvider>(context, listen: false);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: kBg,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => DraggableScrollableSheet(
+      builder: (sheetContext) => DraggableScrollableSheet(
         initialChildSize: 0.7,
         minChildSize: 0.5,
         maxChildSize: 0.92,
@@ -459,116 +516,104 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: kAccent, borderRadius: BorderRadius.circular(2))),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Row(children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.bold, color: kText)),
-              const Spacer(),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: kCard, borderRadius: BorderRadius.circular(12)),
-                child: Text('${products.length} items',
-                    style: const TextStyle(color: kAccent, fontSize: 12)),
-              ),
-            ]),
+            child: Row(
+              children: [
+                Text(title,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: kText)),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: kCard, borderRadius: BorderRadius.circular(12)),
+                  child: Text('${products.length} items',
+                      style: const TextStyle(color: kAccent, fontSize: 12)),
+                ),
+              ],
+            ),
           ),
           const Divider(color: kCard, height: 1),
           Expanded(
-            child: ListView.builder(
-              controller: ctrl,
-              itemCount: products.length,
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemBuilder: (ctx, i) {
-                final p = products[i];
-                return GestureDetector(
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => ProductDetailScreen(product: p)));
+            child: Consumer<FavoriteProvider>(
+              builder: (ctx, favProvider, child) {
+                return ListView.builder(
+                  controller: ctrl,
+                  itemCount: products.length,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemBuilder: (ctx, i) {
+                    final p = products[i];
+                    final isItemFav = favProvider.isFavorite(p);
+                    return GestureDetector(
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) =>
+                                    ProductDetailScreen(product: p)));
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 6),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                            color: kCard,
+                            borderRadius: BorderRadius.circular(14)),
+                        child: Row(children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(p.imageUrl,
+                                width: 64, height: 64, fit: BoxFit.cover),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(p.name,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: kText)),
+                                Text(p.category,
+                                    style: const TextStyle(
+                                        color: kAccent, fontSize: 12)),
+                                Text('\$${p.price.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: kText,
+                                        fontSize: 13)),
+                              ])),
+                          IconButton(
+                            icon: Icon(
+                                isItemFav
+                                    ? Icons.favorite
+                                    : Icons.favorite_border,
+                                color: isItemFav ? kAccent : kText),
+                            onPressed: () async {
+                              await favProvider.toggleFavorite(p);
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle, color: kAccent),
+                            onPressed: () {
+                              Provider.of<CartProvider>(context, listen: false)
+                                  .addToCart(p);
+                              ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                                  content: const Text('Added to cart',
+                                      style: TextStyle(
+                                          color: kText, fontSize: 16)),
+                                  duration: const Duration(milliseconds: 800),
+                                  backgroundColor: kCard,
+                                  behavior: SnackBarBehavior.floating));
+                            },
+                          ),
+                        ]),
+                      ),
+                    );
                   },
-                  child: Container(
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                        color: kCard, borderRadius: BorderRadius.circular(14)),
-                    child: Row(children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: Image.network(
-                          p.imageUrl,
-                          width: 64,
-                          height: 64,
-                          fit: BoxFit.cover,
-                          loadingBuilder: (context, child, loadingProgress) {
-                            if (loadingProgress == null) return child;
-                            return const SizedBox(
-                              width: 64,
-                              height: 64,
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  color: kAccent,
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            );
-                          },
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              width: 64,
-                              height: 64,
-                              color: kBg,
-                              child: const Icon(Icons.broken_image,
-                                  size: 24, color: kAccent),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(p.name,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold, color: kText)),
-                            Text(p.category,
-                                style: const TextStyle(
-                                    color: kAccent, fontSize: 12)),
-                            Text('\$${p.price.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: kText,
-                                    fontSize: 13)),
-                          ])),
-                      IconButton(
-                        icon: Icon(
-                            fav.isFavorite(p)
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                            color: fav.isFavorite(p) ? kAccent : kText),
-                        onPressed: () => fav.toggleFavorite(p),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add_circle, color: kAccent),
-                        onPressed: () {
-                          cart.addToCart(p);
-                          ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                              content: Text(
-                                'Added to cart',
-                                style: TextStyle(color: kText, fontSize: 16),
-                              ),
-                              duration: Duration(milliseconds: 800),
-                              backgroundColor: kCard,
-                              behavior: SnackBarBehavior.floating));
-                        },
-                      ),
-                    ]),
-                  ),
                 );
               },
             ),
@@ -581,20 +626,17 @@ class _HomeScreenState extends State<HomeScreen> {
   void _favSnack(BuildContext ctx, bool added) =>
       ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
           content: Text(
-            added ? '❤️ Added to wishlist' : 'Removed from wishlist',
-            style: TextStyle(color: kText, fontSize: 16),
-          ),
+              added ? '❤️ Added to wishlist' : 'Removed from wishlist',
+              style: const TextStyle(color: kText, fontSize: 16)),
           duration: const Duration(seconds: 1),
           backgroundColor: kCard,
           behavior: SnackBarBehavior.floating));
 
   void _cartSnack(BuildContext ctx) =>
       ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-          content: Text(
-            '🛍️ Added to cart',
-            style: TextStyle(color: kText, fontSize: 16),
-          ),
-          duration: Duration(seconds: 1),
+          content: Text('🛍 Added to cart',
+              style: TextStyle(color: kText, fontSize: 16)),
+          duration: const Duration(seconds: 1),
           backgroundColor: kCard,
           behavior: SnackBarBehavior.floating));
 }

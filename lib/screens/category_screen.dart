@@ -4,8 +4,11 @@ import 'package:scentique/api_service.dart';
 import '../providers/cart_provider.dart';
 import '../providers/favorite_provider.dart';
 import '../models/product_model.dart';
+
+import 'cart_screen.dart';
 import 'product_detail_screen.dart';
 import 'home_screen.dart'; // re-use kBg, kCard, kAccent, kText
+import '../widgets/bottom_nav_bar.dart';
 
 class CategoryScreen extends StatefulWidget {
   const CategoryScreen({super.key});
@@ -24,16 +27,16 @@ class _CategoryScreenState extends State<CategoryScreen> {
     _loadOnlineProducts();
   }
 
-  void _loadOnlineProducts() async {
-    try {
-      // جلب المنتجات أونلاين مباشرة
-      var onlineProducts = await ApiService().fetchProducts();
-      setState(() {
-        _filtered = onlineProducts;
-      });
-    } catch (e) {
+  void _loadOnlineProducts() {
+    ApiService().getProductsStream().listen((onlineProducts) {
+      if (mounted) {
+        setState(() {
+          _filtered = onlineProducts;
+        });
+      }
+    }, onError: (e) {
       print("خطأ في التحميل: $e");
-    }
+    });
   }
 
   void _filter() => setState(() {
@@ -47,6 +50,23 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
     return Scaffold(
       backgroundColor: kBg,
+
+      // إضافة الشريط مع currentIndex: 1
+      bottomNavigationBar: BottomNavBar(
+        currentIndex: 1,
+        cartItemCount: Provider.of<CartProvider>(context).totalItems,
+        onTap: (index) {
+          if (index == 0)
+            Navigator.pushReplacement(
+                context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+          // index 1 نحن هنا بالفعل
+
+          if (index == 3)
+            Navigator.pushReplacement(
+                context, MaterialPageRoute(builder: (_) => const CartScreen()));
+        },
+      ),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Column(

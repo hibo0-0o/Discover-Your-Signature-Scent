@@ -20,6 +20,22 @@ class CartScreen extends StatelessWidget {
             const SizedBox(height: 44),
             Row(
               children: [
+                IconButton(
+                  icon: const Icon(Icons.arrow_back, color: kText, size: 28),
+                  onPressed: () {
+                    // التحقق من وجود شاشة سابقة قبل الرجوع
+                    if (Navigator.canPop(context)) {
+                      Navigator.pop(context);
+                    } else {
+                      // إذا لم توجد شاشة، انتقل للهوم مباشرة
+                      Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const HomeScreen()));
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
                 const Icon(
                   Icons.shopping_bag_outlined,
                   color: kAccent,
